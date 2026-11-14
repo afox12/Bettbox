@@ -26,10 +26,10 @@ extension on Profile {
 Future<void> _updateProfile(Profile profile) async {
   final appController = globalState.appController;
   try {
-    appController.setProfile(profile.copyWith(isUpdating: true));
+    appController.setProfileUpdating(profile.id, true);
     await appController.updateProfile(profile, applyUnchanged: false);
   } on Object catch (e) {
-    appController.setProfile(profile.copyWith(isUpdating: false));
+    appController.setProfileUpdating(profile.id, false);
     globalState.showMessage(
       title: appLocalizations.tip,
       message: TextSpan(

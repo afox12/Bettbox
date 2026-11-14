@@ -579,20 +579,26 @@ class AppController {
     bool applyUnchanged = true,
   }) async {
     if (_updatingProfileIds.contains(profile.id)) {
-      _ref
-          .read(profilesProvider.notifier)
-          .setProfile(profile.copyWith(isUpdating: false));
       return;
     }
     _updatingProfileIds.add(profile.id);
+    final before =
+        _ref.read(profilesProvider).getProfile(profile.id) ?? profile;
     try {
       final modified = applyUnchanged
           ? null
           : await profile.profileLastModified;
       final newProfile = await profile.update(validate: validate);
+      final latest = _ref.read(profilesProvider).getProfile(profile.id);
+      if (latest == null) return;
       _ref
           .read(profilesProvider.notifier)
-          .setProfile(newProfile.copyWith(isUpdating: false));
+          .setProfile(
+            latest.mergeSubscriptionUpdate(
+              before: before,
+              downloaded: newProfile,
+            ),
+          );
       if (profile.id != _ref.read(currentProfileIdProvider)) return;
       if (modified != null && modified == await profile.profileLastModified) {
         return;
@@ -600,11 +606,70 @@ class AppController {
       applyProfileDebounce(silence: true);
     } finally {
       _updatingProfileIds.remove(profile.id);
+      setProfileUpdating(profile.id, false);
     }
   }
 
   void setProfile(Profile profile) {
     _ref.read(profilesProvider.notifier).setProfile(profile);
+  }
+
+  void setProfileUpdating(String profileId, bool isUpdating) {
+    _ref
+        .read(profilesProvider.notifier)
+        .updateProfile(
+          profileId,
+          (current) => current.copyWith(isUpdating: isUpdating),
+        );
+  }
+
+  Future<void> saveLocalConfig(
+    String profileId,
+    LocalConfigOverrides localConfig,
+  ) async {
+    final profile = _ref.read(profilesProvider).getProfile(profileId);
+    if (profile == null) throw const FormatException('订阅已被删除');
+    final candidate = profile.copyWith(localConfig: localConfig);
+    final setup = await globalState.buildSetupParams(
+      patchConfig: _ref.read(patchClashConfigProvider),
+      profile: candidate,
+    );
+    final message = await clashCore.validateConfig('', setup: setup);
+    if (message.isNotEmpty) throw FormatException(message);
+    final latest = _ref.read(profilesProvider).getProfile(profileId);
+    if (latest == null) throw const FormatException('订阅已被删除');
+    final updated = latest.copyWith(
+      localConfig: localConfig,
+      selectedMap: {
+        for (final entry in latest.selectedMap.entries)
+          if (!(localConfig.removed['proxy-groups']?.contains(entry.key) ??
+              false))
+            localConfig.resolveTarget(entry.key): localConfig.resolveTarget(
+              entry.value,
+            ),
+      },
+    );
+    setProfile(updated);
+    try {
+      final saved = await preferences.saveConfig(
+        _ref.read(configStateProvider),
+      );
+      if (!saved) throw const FileSystemException('无法保存本地策略配置');
+    } catch (_) {
+      _ref
+          .read(profilesProvider.notifier)
+          .updateProfile(
+            profileId,
+            (current) => current.copyWith(
+              localConfig: latest.localConfig,
+              selectedMap: latest.selectedMap,
+            ),
+          );
+      rethrow;
+    }
+    if (profileId == _ref.read(currentProfileIdProvider)) {
+      applyProfileDebounce(silence: true);
+    }
   }
 
   void setProfileAndAutoApply(Profile profile) {

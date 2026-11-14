@@ -26,7 +26,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.appshub.bettbox"
+        // Keep this fork installable alongside the upstream application.
+        applicationId = "com.afox12.bettbox"
         minSdk = 26
         targetSdk = 36
         versionCode = flutter.versionCode

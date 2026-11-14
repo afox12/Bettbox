@@ -9,6 +9,7 @@ import 'package:bett_box/views/config/ntp.dart';
 import 'package:bett_box/views/config/sniffer.dart';
 import 'package:bett_box/views/config/tunnel.dart';
 import 'package:bett_box/views/config/experimental.dart';
+import 'package:bett_box/views/config/policy_editor.dart';
 import 'package:bett_box/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +25,22 @@ class _ConfigViewState extends State<ConfigView> {
   @override
   Widget build(BuildContext context) {
     List<Widget> items = [
+      ListItem.next(
+        title: Text(policyText(context, '策略与规则', 'Policies and rules')),
+        subtitle: Text(
+          policyText(
+            context,
+            '可视化编辑策略组、节点和规则，订阅更新后保留',
+            'Edit groups, proxies and rules; keep changes after subscription updates',
+          ),
+        ),
+        leading: const Icon(Icons.account_tree_outlined),
+        delegate: NextDelegate(
+          title: policyText(context, '策略与规则', 'Policies and rules'),
+          builder: (_) => const PolicyEditorView(),
+          blur: false,
+        ),
+      ),
       ListItem.next(
         title: Text(appLocalizations.general),
         subtitle: Text(appLocalizations.generalDesc),

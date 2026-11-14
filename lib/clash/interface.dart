@@ -392,6 +392,11 @@ abstract class ClashHandlerInterface with ClashInterface {
     return invoke<String>(
       method: ActionMethod.validateConfig,
       data: json.encode(params),
+      timeout: const Duration(seconds: 60),
+      // An empty string is the core's successful validation response. A lost
+      // connection or timeout must not impersonate that successful response.
+      defaultValue:
+          'Configuration validation did not complete: core disconnected or timed out.',
     );
   }
 

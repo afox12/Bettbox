@@ -77,6 +77,49 @@ void main() {
   });
 
   group('ClashHandlerInterface', () {
+    test('validation fails when its request cannot reach the core', () async {
+      final handler = _FakeHandler()..disconnected = true;
+      expect(await handler.validateConfig(''), isNotEmpty);
+      expect(handler.callbackCompleterMap, isEmpty);
+    });
+
+    test('validation fails if the core disconnects before replying', () async {
+      final handler = _FakeHandler();
+      final future = handler.validateConfig('');
+      await pumpEventQueue();
+      handler.abortRequests(handler.channel!);
+      expect(await future, isNotEmpty);
+      expect(handler.callbackCompleterMap, isEmpty);
+    });
+
+    test(
+      'validation succeeds only when the core replies with an empty error',
+      () async {
+        final handler = _FakeHandler();
+        final future = handler.validateConfig('');
+        await pumpEventQueue();
+        handler.handleResult(
+          ActionResult(
+            method: ActionMethod.validateConfig,
+            data: '',
+            id: handler.sent.single,
+          ),
+        );
+        expect(await future, isEmpty);
+      },
+    );
+
+    testWidgets('validation timeout does not count as successful validation', (
+      tester,
+    ) async {
+      final handler = _FakeHandler();
+      final future = handler.validateConfig('');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 61));
+      expect(await future, isNotEmpty);
+      expect(handler.callbackCompleterMap, isEmpty);
+    });
+
     test('completes requests from raw frames', () async {
       final handler = _FakeHandler();
       final future = handler.invoke<String>(method: ActionMethod.getMemory);

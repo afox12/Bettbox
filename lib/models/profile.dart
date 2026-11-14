@@ -1,4 +1,5 @@
 // ignore_for_file: invalid_annotation_target
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,9 +7,11 @@ import 'package:bett_box/clash/core.dart';
 import 'package:bett_box/common/common.dart';
 import 'package:bett_box/enum/enum.dart';
 import 'package:bett_box/state.dart';
+import 'package:collection/collection.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'clash_config.dart';
+import 'local_config.dart';
 
 part 'generated/profile.freezed.dart';
 part 'generated/profile.g.dart';
@@ -82,6 +85,7 @@ abstract class Profile with _$Profile {
     @Default({}) SelectedMap selectedMap,
     @Default({}) Set<String> unfoldSet,
     @Default(OverrideData()) OverrideData overrideData,
+    @Default(LocalConfigOverrides()) LocalConfigOverrides localConfig,
     @JsonKey(includeToJson: false, includeFromJson: false)
     @Default(false)
     bool isUpdating,
@@ -226,6 +230,36 @@ extension SubscriptionUsagesExtension
 }
 
 extension ProfileExtension on Profile {
+  /// Merge a completed download with settings changed while it was in flight.
+  /// Values explicitly passed to update (such as a newly edited URL) are kept
+  /// unless a newer edit to that same setting was made during the download.
+  Profile mergeSubscriptionUpdate({
+    required Profile before,
+    required Profile downloaded,
+  }) {
+    Map<String, dynamic> serialized(Profile value) =>
+        jsonDecode(jsonEncode(value)) as Map<String, dynamic>;
+    final original = serialized(before);
+    final latest = serialized(this);
+    final merged = serialized(downloaded);
+    for (final entry in latest.entries) {
+      if (entry.key == 'lastUpdateDate' || entry.key == 'subscriptionInfo') {
+        continue;
+      }
+      if (!const DeepCollectionEquality().equals(
+        entry.value,
+        original[entry.key],
+      )) {
+        merged[entry.key] = entry.value;
+      }
+    }
+    // Refresh callers can also hold an old snapshot before the request starts.
+    // Downloading never edits these independently persisted settings.
+    merged['localConfig'] = latest['localConfig'];
+    merged['providerSubscriptions'] = latest['providerSubscriptions'];
+    return Profile.fromJson(merged).copyWith(isUpdating: false);
+  }
+
   ProfileType get type => bundle != null
       ? ProfileType.bundle
       : url.isEmpty

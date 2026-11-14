@@ -541,9 +541,8 @@ class GlobalState {
               child: SingleChildScrollView(
                 child: SelectableText.rich(
                   TextSpan(
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyLarge?.copyWith(fontSize: 15, height: 1.5),
+                    style: Theme.of(context).textTheme.bodyLarge
+                        ?.copyWith(fontSize: 15, height: 1.5),
                     children: [message],
                   ),
                   style: const TextStyle(overflow: TextOverflow.visible),
@@ -764,7 +763,7 @@ class GlobalState {
     return params.copyWith(
       profilePath: await appPath.getProfilePath(targetProfile.id),
       ageSecretKey: targetProfile.ageSecretKey ?? '',
-      scriptedConfig: await _writeScriptedConfig(targetProfile),
+      scriptedConfig: await _writeEffectiveConfig(targetProfile),
       patch: await buildPatchParams(
         patchConfig: patchConfig,
         profile: targetProfile,
@@ -779,6 +778,7 @@ class GlobalState {
     final currentProfileId = config.currentProfileId;
     if (isService ||
         _scriptActive(profile) ||
+        !profile.localConfig.isEmpty ||
         (currentProfileId != null && currentProfileId != profile.id)) {
       return null;
     }
@@ -822,23 +822,87 @@ class GlobalState {
       commonPrint.error('Script execution failed: $e');
       showNotifier('${appLocalizations.profileParseErrorDesc}: $e');
       if (managed && ManagedScript.syncedVersion(config.managedProps) != null) {
-        return await writeBundledManagedConfig(profile);
+        return await writeBundledManagedConfig(
+          profile,
+          applyLocalConfig: false,
+        );
       }
       return '';
     }
   }
 
-  Future<String> writeBundledManagedConfig(Profile profile) async {
+  Future<String> writeBundledManagedConfig(
+    Profile profile, {
+    bool applyLocalConfig = true,
+  }) async {
     try {
       final fallback = await ManagedScript.script(
         config.managedProps,
         bundled: true,
       );
-      return await writeScriptedConfig(profile, fallback, managed: true);
+      final path = await writeScriptedConfig(profile, fallback, managed: true);
+      return applyLocalConfig ? await _writeLocalConfig(profile, path) : path;
     } catch (e) {
       commonPrint.error('Bundled managed script execution failed: $e');
       return '';
     }
+  }
+
+  Future<String> _writeEffectiveConfig(Profile profile) async =>
+      _writeLocalConfig(profile, await _writeScriptedConfig(profile));
+
+  /// The editor sees the latest subscription after its script and legacy rules,
+  /// before local edits. The subscription file itself is never modified here.
+  Future<Map<String, dynamic>> getEditableProfileConfig(
+    Profile profile,
+  ) async =>
+      _readEditableProfileConfig(profile, await _writeScriptedConfig(profile));
+
+  Future<Map<String, dynamic>> _readEditableProfileConfig(
+    Profile profile,
+    String scriptedPath,
+  ) async {
+    final path = scriptedPath.isNotEmpty
+        ? scriptedPath
+        : '${await appPath.relayPath}${Platform.pathSeparator}editable-${DateTime.now().microsecondsSinceEpoch}.json';
+    final file = File(path);
+    try {
+      if (scriptedPath.isEmpty) {
+        await file.parent.create(recursive: true);
+        await _exportProfileConfig(
+          profile,
+          path,
+          managed: false,
+          refresh: false,
+        );
+      }
+      final value = await Isolate.run(() {
+        return decodeEditableProfileConfig(file.readAsStringSync());
+      });
+      if (profile.overrideData.enable) {
+        value['rules'] = {
+          ...profile.overrideData.runningRule,
+          ...(value['rules'] as List? ?? const []).whereType<String>(),
+        }.toList();
+      }
+      return value;
+    } finally {
+      if (await file.exists()) await file.delete();
+    }
+  }
+
+  Future<String> _writeLocalConfig(Profile profile, String scriptedPath) async {
+    if (profile.localConfig.isEmpty) return scriptedPath;
+    final base = await _readEditableProfileConfig(profile, scriptedPath);
+    final file = File(
+      '${await appPath.relayPath}${Platform.pathSeparator}local-${DateTime.now().microsecondsSinceEpoch}.json',
+    );
+    await file.parent.create(recursive: true);
+    await file.writeAsString(
+      jsonEncode(profile.localConfig.apply(base)),
+      flush: true,
+    );
+    return file.path;
   }
 
   Future<void> validateScript(Script script, {required bool managed}) async {
@@ -1085,8 +1149,7 @@ class GlobalState {
       if (externalController == ExternalControllerStatus.open && hasSecret)
         'secret': secret,
       'external-ui': await appPath.uiPath,
-      'external-ui-url':
-          'https://github.com/Zephyruso/zashboard/releases/latest/download/dist.zip',
+      'external-ui-url': 'https://github.com/Zephyruso/zashboard/releases/latest/download/dist.zip',
       'external-ui-name': '',
       'tcp-concurrent': patchConfig.tcpConcurrent,
       if (!system.isAndroid && patchConfig.interfaceName.isNotEmpty)
@@ -1164,10 +1227,8 @@ class GlobalState {
       'providers-path': await appPath.getProvidersDirPath(profile.id),
       'node-exclude-filter': config.nodeExcludeFilter,
       'health-check-timeout': config.healthCheckTimeout,
-      'override-rules': overrideData.enable
-          ? {
-              'rules': overrideData.runningRule,
-            }
+      'override-rules': overrideData.enable && profile.localConfig.isEmpty
+          ? {'rules': overrideData.runningRule}
           : null,
       'prepend-rules': [
         if (config.vpnProps.loopbackProtection) ...[
@@ -1192,7 +1253,7 @@ class GlobalState {
   }
 
   Future<Map<String, dynamic>?> _readScriptedSnippet(Profile profile) async {
-    final path = await _writeScriptedConfig(profile);
+    final path = await _writeEffectiveConfig(profile);
     if (path.isEmpty) return null;
     final file = File(path);
     try {
@@ -1211,6 +1272,8 @@ class GlobalState {
   }
 
   static const _profileSnippetKeys = [
+    'proxies',
+    'proxy-providers',
     'proxy-groups',
     'rules',
     'rule-providers',

@@ -4,6 +4,7 @@ export 'common.dart';
 export 'config.dart';
 export 'core.dart';
 export 'profile.dart';
+export 'local_config.dart';
 export 'profile_usage.dart';
 export 'selector.dart';
 export 'widget.dart';

@@ -56,6 +56,11 @@ _Profile _$ProfileFromJson(Map<String, dynamic> json) => _Profile(
   overrideData: json['overrideData'] == null
       ? const OverrideData()
       : OverrideData.fromJson(json['overrideData'] as Map<String, dynamic>),
+  localConfig: json['localConfig'] == null
+      ? const LocalConfigOverrides()
+      : LocalConfigOverrides.fromJson(
+          json['localConfig'] as Map<String, dynamic>,
+        ),
   scriptId: json['scriptId'] as String?,
   managed: json['managed'] as bool? ?? false,
   managedStyleApplied: json['managedStyleApplied'] as bool? ?? false,
@@ -86,6 +91,7 @@ Map<String, dynamic> _$ProfileToJson(_Profile instance) => <String, dynamic>{
   'selectedMap': instance.selectedMap,
   'unfoldSet': instance.unfoldSet.toList(),
   'overrideData': instance.overrideData,
+  'localConfig': instance.localConfig,
   'scriptId': instance.scriptId,
   'managed': instance.managed,
   'managedStyleApplied': instance.managedStyleApplied,

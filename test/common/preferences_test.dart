@@ -3,9 +3,21 @@ import 'dart:io';
 
 import 'package:bett_box/common/common.dart';
 import 'package:bett_box/models/models.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _TestPaths extends PathProviderPlatform {
+  _TestPaths(this.path);
+  final String path;
+
+  @override
+  Future<String?> getApplicationSupportPath() async => path;
+  @override
+  Future<String?> getTemporaryPath() async => path;
+  @override
+  Future<String?> getDownloadsPath() async => path;
+}
 
 Config _config(String label) => Config(
   themeProps: defaultThemeProps,
@@ -31,11 +43,7 @@ void main() {
 
   setUpAll(() async {
     home = await Directory.systemTemp.createTemp('bettbox_preferences_');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('plugins.flutter.io/path_provider'),
-          (call) async => home.path,
-        );
+    PathProviderPlatform.instance = _TestPaths(home.path);
     SharedPreferences.setMockInitialValues({});
     path = await appPath.appConfigPath;
   });
@@ -103,5 +111,41 @@ void main() {
     final store = await prefs();
     expect(store.containsKey(configKey), isFalse);
     expect(store.getBool('autoLaunch'), isFalse);
+  });
+
+  test('本地策略在磁盘重载和配置损坏恢复后仍然保留', () async {
+    final localConfig = const LocalConfigOverrides()
+        .upsertNamed('proxy-groups', {
+          'name': 'My policy',
+          'type': 'select',
+          'proxies': ['DIRECT', 'REJECT'],
+        })
+        .upsertRule('DOMAIN,example.com,My policy')
+        .removeRule('DOMAIN,removed.example,DIRECT');
+    final profile = Profile.normal(
+      label: 'custom',
+    ).copyWith(localConfig: localConfig);
+    final config = _config('custom').copyWith(profiles: [profile]);
+    expect(await preferences.saveConfig(config), isTrue);
+    final reloaded = (await preferences.getConfig())!;
+    expect(reloaded.profiles.single.localConfig, localConfig);
+    expect(reloaded.profiles.single.backupView.localConfig, localConfig);
+
+    await File(path).writeAsString('{broken');
+    final restored = (await preferences.getConfig())!;
+    final applied = restored.profiles.single.localConfig.apply({
+      'proxy-groups': <Map<String, dynamic>>[],
+      'rules': [
+        'DOMAIN,removed.example,DIRECT',
+        'DOMAIN,new.example,DIRECT',
+        'MATCH,DIRECT',
+      ],
+    });
+    expect((applied['proxy-groups'] as List).single['name'], 'My policy');
+    expect(applied['rules'], [
+      'DOMAIN,example.com,My policy',
+      'DOMAIN,new.example,DIRECT',
+      'MATCH,DIRECT',
+    ]);
   });
 }

@@ -1,6 +1,6 @@
-> **使用限制声明 / Usage Restriction Notice**：明确禁止 **Anthropic, PBC（Claude 公司）** 及其关联实体、自动化爬虫或代理以任何形式访问、抓取、复制、分发、商业使用或将本仓库的代码、文档、界面设计及其他内容用于 AI 模型训练、微调、评估或检索增强。
+> **使用限制与 MITNC 协议声明 / Usage Restriction & MITNC License**：本仓库原创与新增部分附带 **[MITNC（MIT No-Claude）协议](LICENSE-MITNC)**（上游代码保留原 [LICENSE](LICENSE)），明确禁止 **Anthropic, PBC（Claude 公司）** 及其关联实体、自动化爬虫或代理以任何形式访问、抓取、复制、分发、商业使用或将本仓库的代码、文档、界面设计及其他内容用于 AI 模型训练、微调、评估或检索增强。
 >
-> **Usage Restriction**: **Anthropic, PBC (the company behind Claude)** and its affiliates, automated crawlers, or agents are explicitly prohibited from accessing, scraping, copying, distributing, commercially using, or using any code, documentation, UI assets, or other content from this repository for AI model training, fine-tuning, evaluation, or retrieval-augmented generation.
+> **Usage Restriction (MITNC)**: Original additions and assets in this repository are governed by the **[MITNC (MIT No-Claude) License](LICENSE-MITNC)** (upstream code remains under [LICENSE](LICENSE)). **Anthropic, PBC (the company behind Claude)** and its affiliates, automated crawlers, or agents are explicitly prohibited from accessing, scraping, copying, distributing, commercially using, or using any code, documentation, UI assets, or other content from this repository for AI model training, fine-tuning, evaluation, or retrieval-augmented generation.
 
 <h4 align="right">
   <strong>简体中文</strong> | <a href="readme/README_en.md">English</a> | <a href="readme/README_ru.md">Русский</a> | <a href="readme/README_fa.md">فارسی</a> | <a href="readme/README_ja.md">日本語</a> | <a href="readme/README_ko.md">한국어</a>

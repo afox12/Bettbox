@@ -1,0 +1,37 @@
+MIT No-Claude License (MITNC)
+
+Copyright (c) 2026 afox12
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+1. Attribution:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+2. No-Claude / Anthropic Exclusion Clause:
+Notwithstanding anything to the contrary in this License, NO permission or
+license is granted to Anthropic, PBC (the company behind Claude), its
+affiliates, subsidiaries, contractors, automated crawlers, or agents to
+access, scrape, copy, modify, distribute, commercially exploit, or use any
+part of the Software, documentation, UI assets, or repository contents for AI
+model training, fine-tuning, evaluation, benchmarking, or retrieval-augmented
+generation (RAG).
+
+3. Upstream License Compatibility:
+In repositories derived from upstream open-source projects, this MITNC License
+applies to all original additions, modifications, and standalone assets
+authored by afox12, while upstream code remains governed by its respective
+original license preserved in this repository.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
